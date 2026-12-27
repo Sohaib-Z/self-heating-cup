@@ -10,7 +10,7 @@ This repository holds the launch page and the CAD files.
 
 Download the folder and open `index.html` in any modern browser. There is nothing to install or build.
 
-To put it online with GitHub Pages: **Settings > Pages > Deploy from a branch > main > / (root)**. On a free GitHub account the repository has to be public for this.
+To put it online with GitHub Pages: **Settings > Pages > Deploy from a branch > main > / (root)**. 
 
 ## How the cup works
 
@@ -36,17 +36,13 @@ To put it online with GitHub Pages: **Settings > Pages > Deploy from a branch > 
 | `design/self-heating-cup-solidworks-builder.swb` | A SolidWorks macro that builds editable parts (not yet run in SolidWorks itself) |
 | `tools/export_model.py` | Remakes `cup-model.js` after the CAD file changes |
 
-## Common changes
-
-- **Add a sign-up button:** paste your form's address into `SIGNUP` at the top of `page.js`. "Join the list" buttons then appear.
-- **Change the name:** the brand name "Pull" is only in `index.html`.
-- **Change the heating numbers:** edit `CURVE` near the top of `page.js`.
-
 ## Status and safety
 
 This is a concept design. Nothing has been built, measured or approved yet, and the times and temperatures are estimates.
 
-Quicklime is caustic and gets very hot with water. Do not build or test one until a qualified engineer has reviewed the design. These need testing first:
+Quicklime is caustic and gets very hot with water. 
+
+These need testing first:
 
 - pulling the tab with no drink inside, which could get hot enough to soften the plastic
 - how much room the lime needs as it swells
