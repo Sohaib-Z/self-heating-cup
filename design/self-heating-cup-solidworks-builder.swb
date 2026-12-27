@@ -1,0 +1,461 @@
+' ---------------------------------------------------------------------------
+' SELF-HEATING CUP - builds real, editable SOLIDWORKS parts and an assembly
+'
+' HOW TO RUN IT
+'   1. Open SOLIDWORKS (nothing else needs to be open).
+'   2. Tools > Macro > Run, set the file type to "SW Macros (*.swb)", pick this file.
+'   3. Wait. The parts and the assembly are saved in
+'      Documents\Self-heating cup SolidWorks
+'
+' HOW IT WORKS
+'   Nearly every part is round, so each one is a half outline (radius, height)
+'   spun 360 degrees round the cup's centre line, plus a few cuts.
+'   Every size below is in millimetres. The SOLIDWORKS API wants metres,
+'   so numbers are multiplied by MM just before they are used.
+'   The cup stands up along Y. The front of the cup faces the Front view.
+'   The moulded lettering is only in the STEP file, not in these parts.
+' ---------------------------------------------------------------------------
+Const MM As Double = 0.001
+Const PI As Double = 3.14159265358979
+
+Dim swApp As Object       ' the running copy of SOLIDWORKS
+Dim outDir As String      ' folder everything is saved in
+Dim report As String      ' text shown at the end
+Dim partFiles As String   ' saved part files, separated by |
+
+' Start an empty part from the default template
+Function NewPartDoc(ByVal nm As String) As Object
+    Dim tpl As String, d As Object
+    On Error Resume Next
+    swApp.CloseDoc outDir & "\" & nm & ".SLDPRT"       ' in case an old copy is still open
+    tpl = swApp.GetUserPreferenceStringValue(8)        ' 8 = default part template
+    If tpl <> "" Then Set d = swApp.NewDocument(tpl, 0, 0, 0)
+    If d Is Nothing Then Set d = swApp.NewPart()
+    Set NewPartDoc = d
+End Function
+
+' Find a standard plane: 1 = Front, 2 = Top, 3 = Right.
+' Planes are found by type, not by name, so this works in any language.
+Function StandardPlane(d As Object, ByVal planeNo As Integer) As Object
+    Dim f As Object, n As Integer
+    Set f = d.FirstFeature
+    Do While Not f Is Nothing
+        If f.GetTypeName2 = "RefPlane" Then
+            n = n + 1
+            If n = planeNo Then Exit Do
+        End If
+        Set f = f.GetNextFeature
+    Loop
+    Set StandardPlane = f
+End Function
+
+' Open a new sketch on a standard plane
+Sub StartSketch(d As Object, ByVal planeNo As Integer)
+    Dim f As Object
+    Set f = StandardPlane(d, planeNo)
+    d.ClearSelection2 True
+    f.Select2 False, 0
+    d.SketchManager.InsertSketch True
+End Sub
+
+' Draw an outline from text:
+'   M x y            start here
+'   L x y            straight line to x,y
+'   A x y cx cy dir  arc to x,y about centre cx,cy (dir 1 = anticlockwise, -1 = clockwise)
+'   Z                close the outline
+Sub DrawOutline(d As Object, ByVal s As String)
+    Dim sm As Object, sg As Object, seg As Variant, t As Variant, i As Long
+    Dim x0 As Double, y0 As Double, xs As Double, ys As Double, x As Double, y As Double
+    Set sm = d.SketchManager
+    sm.AddToDB = True                                  ' put points exactly where told, no snapping
+    seg = Split(s, ";")
+    For i = 0 To UBound(seg)
+        t = Split(Trim(seg(i)), " ")
+        Select Case t(0)
+        Case "M"
+            x0 = Val(t(1)): y0 = Val(t(2)): xs = x0: ys = y0
+        Case "L"
+            x = Val(t(1)): y = Val(t(2))
+            Set sg = sm.CreateLine(x0 * MM, y0 * MM, 0, x * MM, y * MM, 0)
+            x0 = x: y0 = y
+        Case "A"
+            x = Val(t(1)): y = Val(t(2))
+            Set sg = sm.CreateArc(Val(t(3)) * MM, Val(t(4)) * MM, 0, x0 * MM, y0 * MM, 0, x * MM, y * MM, 0, CInt(Val(t(5))))
+            x0 = x: y0 = y
+        Case "Z"
+            If Abs(x0 - xs) + Abs(y0 - ys) > 0.0001 Then
+                Set sg = sm.CreateLine(x0 * MM, y0 * MM, 0, xs * MM, ys * MM, 0)
+            End If
+        End Select
+    Next i
+    sm.AddToDB = False
+End Sub
+
+' Spin a half outline a full turn round the cup's centre line.
+Function Spin(d As Object, ByVal nm As String, ByVal outline As String, ByVal isCut As Boolean) As Object
+    Set Spin = SpinAbout(d, nm, 1, outline, 0, -10, 0, 200, 360, isCut)
+End Function
+
+' Spin an outline round the line from (x1,y1) to (x2,y2) in the sketch.
+' A full turn is 360. Anything less is split evenly to both sides of the sketch plane.
+' isCut = True removes material instead of adding it.
+Function SpinAbout(d As Object, ByVal nm As String, ByVal planeNo As Integer, ByVal outline As String, ByVal x1 As Double, ByVal y1 As Double, ByVal x2 As Double, ByVal y2 As Double, ByVal deg As Double, ByVal isCut As Boolean) As Object
+    Dim axisLine As Object, sd As Object, f As Object, sk As Object, how As Integer
+    If deg < 360 Then how = 6 Else how = 0             ' 6 = mid-plane, 0 = one direction
+    StartSketch d, planeNo
+    d.SketchManager.AddToDB = True
+    Set axisLine = d.SketchManager.CreateCenterLine(x1 * MM, y1 * MM, 0, x2 * MM, y2 * MM, 0)
+    d.SketchManager.AddToDB = False
+    DrawOutline d, outline
+    Set sd = d.SelectionManager.CreateSelectData
+    sd.Mark = 16                                       ' 16 tells SOLIDWORKS "this is the axis"
+    d.ClearSelection2 True
+    axisLine.Select4 False, sd
+    Set f = d.FeatureManager.FeatureRevolve2(True, True, False, isCut, False, False, how, 0, deg * PI / 180, 0, False, False, 0.01, 0.01, 0, 0, 0, True, True, True)
+    If f Is Nothing Then
+        ' second try: close the sketch, then pick the sketch and the axis
+        d.ClearSelection2 True
+        d.SketchManager.InsertSketch True
+        Set sk = d.FeatureByPositionReverse(0)
+        sk.Select2 False, 0
+        axisLine.Select4 True, sd
+        Set f = d.FeatureManager.FeatureRevolve2(True, True, False, isCut, False, False, how, 0, deg * PI / 180, 0, False, False, 0.01, 0.01, 0, 0, 0, True, True, True)
+    End If
+    NameIt f, nm
+    Set SpinAbout = f
+End Function
+
+' Copy a finished feature evenly round the cup's centre line
+Sub CopyRound(d As Object, ByVal nm As String, ByVal what As String, ByVal n As Integer)
+    Dim p1 As Object, p3 As Object, ax As Object, src As Object, f As Object
+    Set p1 = StandardPlane(d, 1): Set p3 = StandardPlane(d, 3)
+    d.ClearSelection2 True
+    p1.Select2 False, 0
+    p3.Select2 True, 0
+    d.InsertAxis2 True                                 ' the centre line is where these two planes meet
+    Set ax = d.FeatureByPositionReverse(0)
+    Set src = d.FeatureByName(what)
+    d.ClearSelection2 True
+    src.Select2 False, 4                               ' 4 = the feature to copy
+    ax.Select2 True, 1                                 ' 1 = the axis to go round
+    Set f = d.FeatureManager.FeatureCircularPattern4(n, 2 * PI, False, "NULL", False, True, False)
+    NameIt f, nm
+End Sub
+
+' Cut the open sketch right through the part, both ways
+Function CutThrough(d As Object, ByVal nm As String) As Object
+    Dim f As Object
+    Set f = d.FeatureManager.FeatureCut4(False, False, False, 1, 1, 0.01, 0.01, False, False, False, False, 0.0174532925199433, 0.0174532925199433, False, False, False, False, False, True, True, True, True, False, 0, 0, False, False)
+    NameIt f, nm
+    Set CutThrough = f
+End Function
+
+' Cut the open sketch equally to both sides of its plane (total = width)
+Function CutBothSides(d As Object, ByVal nm As String, ByVal width As Double) As Object
+    Dim f As Object
+    Set f = d.FeatureManager.FeatureCut4(True, False, False, 6, 0, width * MM, 0.01, False, False, False, False, 0.0174532925199433, 0.0174532925199433, False, False, False, False, False, True, True, True, True, False, 0, 0, False, False)
+    NameIt f, nm
+    Set CutBothSides = f
+End Function
+
+' Extrude the open sketch equally to both sides (total = width)
+Function BothSides(d As Object, ByVal nm As String, ByVal width As Double) As Object
+    Dim f As Object
+    Set f = d.FeatureManager.FeatureExtrusion2(True, False, False, 6, 0, width * MM, 0.01, False, False, False, False, 0.0174532925199433, 0.0174532925199433, False, False, False, False, True, True, True, 0, 0, False)
+    NameIt f, nm
+    Set BothSides = f
+End Function
+
+' Extrude the open sketch upward by h, starting the given height above its plane
+Function RaiseFrom(d As Object, ByVal nm As String, ByVal startAt As Double, ByVal h As Double) As Object
+    Dim f As Object
+    Set f = d.FeatureManager.FeatureExtrusion2(True, False, False, 0, 0, h * MM, 0.01, False, False, False, False, 0.0174532925199433, 0.0174532925199433, False, False, False, False, True, True, True, 3, startAt * MM, False)
+    NameIt f, nm
+    Set RaiseFrom = f
+End Function
+
+' Give a feature a readable name in the tree
+Sub NameIt(f As Object, ByVal nm As String)
+    If f Is Nothing Then
+        report = report & "   could not make: " & nm & vbCrLf
+    Else
+        f.Name = nm
+    End If
+End Sub
+
+' Colour, material, volume check, save
+Sub FinishPart(d As Object, ByVal nm As String, ByVal r As Double, ByVal g As Double, ByVal b As Double, ByVal matl As String, ByVal wantVol As Double)
+    Dim look(8) As Double, mp As Object, vol As Double, e As Long, w As Long, ok As Boolean, note As String
+    On Error Resume Next
+    look(0) = r: look(1) = g: look(2) = b              ' colour, 0 to 1
+    look(3) = 1: look(4) = 1: look(5) = 0.3: look(6) = 0.3: look(7) = 0: look(8) = 0
+    d.MaterialPropertyValues = look
+    If matl <> "" Then d.SetMaterialPropertyName2 "", "SOLIDWORKS Materials.sldmat", matl
+    d.ForceRebuild3 False
+    d.ShowNamedView2 "*Isometric", 7
+    d.ViewZoomtofit2
+    Set mp = d.Extension.CreateMassProperty
+    vol = mp.Volume * 1000000#                         ' cubic metres to cubic centimetres
+    ' the macro checks itself: the solid should have the volume of the original design
+    If Abs(vol - wantVol) <= 0.02 * wantVol Then note = "OK" Else note = "CHECK THIS PART"
+    ok = d.Extension.SaveAs(outDir & "\" & nm & ".SLDPRT", 0, 1, Nothing, e, w)
+    If Not ok Then note = note & ", not saved (error " & e & ")"
+    If ok Then partFiles = partFiles & outDir & "\" & nm & ".SLDPRT|"
+    report = report & nm & ": " & Format(vol, "0.00") & " cm3 (design " & Format(wantVol, "0.00") & ")  " & note & vbCrLf
+End Sub
+
+' Put every part into one assembly. All parts were drawn in place, so each one
+' is dropped with its origin exactly on the assembly's origin and then fixed.
+Sub BuildAssembly(ByVal nm As String)
+    Dim tpl As String, a As Object, c As Object, files As Variant, i As Long
+    Dim e As Long, w As Long, m(15) As Double, v As Variant, tr As Object
+    On Error Resume Next
+    swApp.CloseDoc outDir & "\" & nm & ".SLDASM"
+    tpl = swApp.GetUserPreferenceStringValue(9)        ' 9 = default assembly template
+    If tpl <> "" Then Set a = swApp.NewDocument(tpl, 0, 0, 0)
+    If a Is Nothing Then Set a = swApp.NewAssembly()
+    m(0) = 1: m(4) = 1: m(8) = 1: m(12) = 1            ' "no move, no turn"
+    v = m
+    Set tr = swApp.GetMathUtility.CreateTransform((v))
+    files = Split(partFiles, "|")
+    For i = 0 To UBound(files)
+        If files(i) <> "" Then
+            Set c = Nothing
+            Set c = a.AddComponent5(files(i), 0, "", False, "", 0, 0, 0)
+            If c Is Nothing Then
+                report = report & "   not added to assembly: " & files(i) & vbCrLf
+            Else
+                c.Select4 False, Nothing, False
+                a.UnfixComponent
+                c.Transform2 = tr
+                c.Select4 False, Nothing, False
+                a.FixComponent
+            End If
+        End If
+    Next i
+    a.ClearSelection2 True
+    a.ForceRebuild3 False
+    a.ShowNamedView2 "*Isometric", 7
+    a.ViewZoomtofit2
+    a.Extension.SaveAs outDir & "\" & nm & ".SLDASM", 0, 1, Nothing, e, w
+End Sub
+
+' Rectangle and circle for the open sketch (centre x, centre y, size)
+Sub Box(d As Object, ByVal cx As Double, ByVal cy As Double, ByVal wide As Double, ByVal high As Double)
+    Dim sg As Variant, xa As Double, xb As Double, ya As Double, yb As Double
+    xa = cx * MM - wide * MM / 2: xb = cx * MM + wide * MM / 2
+    ya = cy * MM - high * MM / 2: yb = cy * MM + high * MM / 2
+    d.SketchManager.AddToDB = True
+    sg = d.SketchManager.CreateCornerRectangle(xa, ya, 0, xb, yb, 0)
+    d.SketchManager.AddToDB = False
+End Sub
+
+Sub Hole(d As Object, ByVal cx As Double, ByVal cy As Double, ByVal dia As Double)
+    Dim sg As Object
+    d.SketchManager.AddToDB = True
+    Set sg = d.SketchManager.CreateCircleByRadius(cx * MM, cy * MM, 0, dia / 2 * MM)
+    d.SketchManager.AddToDB = False
+End Sub
+
+' Clicks onto the orange ring. Sip hole at the front, five steam slots at the back.
+Sub MakeLid(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 46.25 169.2;L 46.9306 169.2;L 47.3221 176.5;A 43.3221 180.5 43.3221 176.5 1;L 38.5 180.5;"
+    p = p & "A 32 179.7 38.5 153.6937 1;A 25.5 178.9 25.5 205.7063 -1;L 0 178.9;L 0 178;L 25.5 178;"
+    p = p & "A 32 178.8 25.5 204.8063 1;A 38.5 179.6 38.5 152.7937 -1;L 38.9 179.6;L 38.9 168.6;L 39.7 168.6;L 39.7 179.6;"
+    p = p & "L 43.3221 179.6;A 46.4221 176.5 43.3221 176.5 -1;L 46.2505 173.3;L 45 172.2;L 45 171.5;L 46.25 171.5;"
+    p = p & "L 46.25 170.6;L 45.95 170.25;L 45.95 169.6;Z"
+    Spin d, "Dished lid", p, False
+    StartSketch d, 2
+    DrawOutline d, "M 5 -32.4;L -5 -32.4;A -5 -36.8 -5 -34.6 1;L 5 -36.8;A 5 -32.4 5 -34.6 1;Z"
+    CutThrough d, "Sip hole"
+    StartSketch d, 2
+    DrawOutline d, "M -23.3945 33.7204;L -17.5055 37.1204;A -18.4055 38.6793 -17.9555 37.8999 1;L -24.2945 35.2793;A -23.3945 33.7204 -23.8445 34.4999 1;Z"
+    DrawOutline d, "M -13.8698 38.6264;L -7.3016 40.3864;A -7.7674 42.125 -7.5345 41.2557 1;L -14.3357 40.365;A -13.8698 38.6264 -14.1028 39.4957 1;Z"
+    DrawOutline d, "M -3.4 40.9;L 3.4 40.9;A 3.4 42.7 3.4 41.8 1;L -3.4 42.7;A -3.4 40.9 -3.4 41.8 1;Z"
+    DrawOutline d, "M 7.3016 40.3864;L 13.8698 38.6264;A 14.3357 40.365 14.1028 39.4957 1;L 7.7674 42.125;A 7.3016 40.3864 7.5345 41.2557 1;Z"
+    DrawOutline d, "M 17.5055 37.1204;L 23.3945 33.7204;A 24.2945 35.2793 23.8445 34.4999 1;L 18.4055 38.6793;A 17.5055 37.1204 17.9555 37.8999 1;Z"
+    CutThrough d, "Steam slots"
+    SpinAbout d, "Thumb scallop", 3, "M -52 149.85;L -44.5 149.85;L -44.5 171.1;L -52 171.1;Z", -60, 149.85, -30, 149.85, 360, True
+    ' Two small walls keep the steam at the back. They fit two notches in the orange ring, so the lid only goes on one way.
+    StartSketch d, 2
+    DrawOutline d, "M -29.8163 25.6063;L -34.1061 29.2059;L -34.6846 28.5164;L -30.3948 24.9168;Z"
+    DrawOutline d, "M 30.3948 24.9168;L 34.6846 28.5164;L 34.1061 29.2059;L 29.8163 25.6063;Z"
+    RaiseFrom d, "Steam walls, inner", 168.65, 11.15
+    StartSketch d, 2
+    DrawOutline d, "M -34.0295 29.1416;L -34.9105 29.8808;L -35.489 29.1914;L -34.608 28.4522;Z"
+    DrawOutline d, "M 34.608 28.4522;L 35.489 29.1914;L 34.9105 29.8808;L 34.0295 29.1416;Z"
+    RaiseFrom d, "Steam walls, middle", 168.9, 10
+    StartSketch d, 2
+    DrawOutline d, "M -34.8339 29.8165;L -35.3318 30.2343;L -35.9103 29.5449;L -35.4124 29.1271;Z"
+    DrawOutline d, "M 35.4124 29.1271;L 35.9103 29.5449;L 35.3318 30.2343;L 34.8339 29.8165;Z"
+    RaiseFrom d, "Steam walls, outer", 169.25, 9.45
+    FinishPart d, nm, 0.953, 0.937, 0.902, "PP Copolymer", 11.2339
+End Sub
+
+' Seals the drink on the shelf. Peel it BEFORE pulling the tab. The small disc is a one-way vent. No aluminium in it.
+Sub MakeFilm(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    Spin d, "Film", "M 0 168.5;L 40.6 168.5;L 40.6 168.6;L 0 168.6;Z", False
+    StartSketch d, 2
+    DrawOutline d, "M -35.5 0;A 35.5 0 0 0 1;Z"
+    RaiseFrom d, "Lift tab", 168.6, 0.1
+    StartSketch d, 2
+    Hole d, 0, 20, 16
+    Hole d, 0, 20, 2
+    RaiseFrom d, "One-way vent", 168.6, 0.2
+    FinishPart d, nm, 0.914, 0.922, 0.918, "", 0.7554
+End Sub
+
+' Stays on. Keeps the wall water in on the shelf, and is meant to lift by itself when steam arrives.
+Sub MakeFlap(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    SpinAbout d, "Flap", 3, "M 40.9 168.5;L 44.8 168.5;L 44.8 168.6;L 40.9 168.6;Z", 0, -10, 0, 200, 90, False
+    FinishPart d, nm, 0.851, 0.333, 0.169, "", 0.0263
+End Sub
+
+' The inside of the cup itself. The drink is poured straight into it. Thin food-can steel with a food-safe film on both sides, no aluminium.
+Sub MakeInnerWall(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 0 67.5;L 18 67.5;L 21 65.5;L 28.5 65.5;A 32.5 69.5 28.5 69.5 1;L 37.3 167.5;A 38.12 168.32 38.12 167.5 -1;"
+    p = p & "L 45 168.32;L 45 168.5;L 38.12 168.5;A 37.12 167.5 38.12 167.5 1;L 32.32 69.5;A 28.5 65.68 28.5 69.5 -1;"
+    p = p & "L 21.1 65.68;L 18.1 67.68;L 0 67.68;Z"
+    Spin d, "Drawn steel wall and rim", p, False
+    StartSketch d, 2
+    Hole d, -24.9221, 34.3023, 1.8
+    Hole d, -17.2456, 38.7343, 1.8
+    Hole d, -8.8155, 41.4735, 1.8
+    Hole d, 0, 42.4, 1.8
+    Hole d, 8.8155, 41.4735, 1.8
+    Hole d, 17.2456, 38.7343, 1.8
+    Hole d, 24.9221, 34.3023, 1.8
+    CutThrough d, "Steam holes"
+    FinishPart d, nm, 0.788, 0.8, 0.816, "", 4.9382
+End Sub
+
+' Fluted paperboard sleeve. Hold the cup by the fluted part.
+Sub MakeSleeve(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    Spin d, "Tapered sleeve", "M 37 0.8;L 37.9 0.8;L 46.7 164.9;L 45.8 164.9;Z", False
+    SpinAbout d, "One flute", 1, "M 40.8361 35.9438;L 47.0031 150.9438;L 48.451 150.8661;L 42.284 35.8661;Z", 40.8361, 35.9438, 47.0031, 150.9438, 360, True
+    CopyRound d, "72 flutes", "One flute", 72
+    FinishPart d, nm, 0.953, 0.937, 0.902, "", 34.3379
+End Sub
+
+' One moulding: water jacket on top, valve floor with 8 ports, skirt round the heater, and the orange ring the lid clicks onto.
+Sub MakeBody(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 0 62;L 35.9 62;L 35.95 1.2;L 36.55 1.2;L 36.6 62.6;L 40.7 159.5;L 44.2 164.9;L 44.2 167.52;L 46 167.52;"
+    p = p & "L 46 164.9;L 46.7 164.9;L 46.9038 168.7;L 45.1 168.7;L 45.1 168.32;L 43.5 168.32;L 43.5 164.7;L 40 159.5;"
+    p = p & "L 35.9 63.2;L 0 63.2;Z"
+    Spin d, "Walls and valve floor", p, False
+    SpinAbout d, "Lid ring, front part", 3, "M -45.1 168.7;L -45.9 168.7;L -45.9 170.4;L -46.2 170.7;L -46.2 171;L -45.9 171.5;L -45.1 171.5;Z", 0, -10, 0, 200, 258.1111, False
+    SpinAbout d, "Lid ring, back part", 3, "M 45.1 168.7;L 45.9 168.7;L 45.9 170.4;L 46.2 170.7;L 46.2 171;L 45.9 171.5;L 45.1 171.5;Z", 0, -10, 0, 200, 98.1111, False
+    StartSketch d, 1
+    DrawOutline d, "M 18 62.8;L 18 65.5;L 30 65.5;L 31.54 66.46;L 32.22 67.35;L 32.8 69.5;L 33.4 75.5;L 36.7237 75.5;L 36.2 62.8;Z"
+    BothSides d, "Support for the inner wall", 1.2
+    CopyRound d, "6 supports", "Support for the inner wall", 6
+    StartSketch d, 2
+    Hole d, -13.5, -4.5, 6
+    Hole d, -13.5, 4.5, 6
+    Hole d, -4.5, -4.5, 6
+    Hole d, -4.5, 4.5, 6
+    Hole d, 4.5, -4.5, 6
+    Hole d, 4.5, 4.5, 6
+    Hole d, 13.5, -4.5, 6
+    Hole d, 13.5, 4.5, 6
+    CutThrough d, "Water ports"
+    StartSketch d, 3
+    DrawOutline d, "M -35.3 61;L -29.8 61;L -29.8 62.2;L -35.3 62.2;Z"
+    CutBothSides d, "Strip channel", 17
+    FinishPart d, nm, 0.851, 0.333, 0.169, "PP Copolymer", 34.4809
+End Sub
+
+' Peel-off film strip that seals the 8 ports (no aluminium in it). Pulling the tab peels it off and lets the water drop.
+Sub MakeStrip(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    StartSketch d, 3
+    DrawOutline d, "M -11 61.85;L 11 61.85;L 11 62;L -11 62;Z"
+    BothSides d, "Sealed patch", 40
+    StartSketch d, 3
+    DrawOutline d, "M -34.6 62.05;L -32.5 62.05;L -27 61.55;L 11 61.55;L 11.15 61.55;L 11.15 62;L 10.9 62;L 10.9 61.7;L -27 61.7;L -32.5 62.2;L -34.6 62.2;Z"
+    BothSides d, "Fold and leg", 16
+    StartSketch d, 3
+    DrawOutline d, "M -34.6 0.35;L -34.45 0.35;L -34.45 62.2;L -34.6 62.2;Z"
+    BothSides d, "Down the side", 16
+    StartSketch d, 3
+    DrawOutline d, "M -38.6 0.35;L -34.45 0.35;L -34.45 0.5;L -38.6 0.5;Z"
+    BothSides d, "Under the edge", 16
+    StartSketch d, 2
+    Box d, -14, 9, 9, 3
+    Box d, 14, 9, 9, 3
+    RaiseFrom d, "End stops", 60.85, 1
+    SpinAbout d, "Finger tab", 3, "M -38.0259 0.35;L -38.9259 0.35;L -40.355 27;L -39.455 27;Z", 0, -10, 0, 200, 29.5532, False
+    FinishPart d, nm, 0.851, 0.333, 0.169, "", 0.9374
+End Sub
+
+' 100 g of quicklime granules in a tea-bag type pouch. The pleats let it grow, because lime swells as it reacts.
+Sub MakePouch(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 0 8.6;L 27.6 8.6;A 32.6 13.6 27.6 13.6 1;L 30.8 17.5732;L 32.6 21.5463;L 30.8 25.5195;L 32.6 29.4926;"
+    p = p & "L 30.8 33.4658;L 32.6 37.4389;L 27.6 38.9389;A 0 41.5 0 -108.5 1;Z"
+    Spin d, "Filled pouch", p, False
+    FinishPart d, nm, 0.914, 0.894, 0.847, "", 98.2636
+End Sub
+
+' Drawn steel, plastic-lined. Steel because a dry spot in lime can run very hot. Never aluminium: wet lime attacks it and makes hydrogen.
+Sub MakeTub(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 0 8;L 30.7 8;A 33.7 11 30.7 11 1;L 33.7 61.38;A 34.1 61.78 34.1 61.38 -1;L 35.4 61.78;L 35.4 62;L 34.1 62;"
+    p = p & "A 33.48 61.38 34.1 61.38 1;L 33.48 11;A 30.7 8.22 30.7 11 -1;L 0 8.22;Z"
+    Spin d, "Drawn tub", p, False
+    StartSketch d, 2
+    Box d, 0, -36.3, 24, 4
+    CutThrough d, "Flat for the pull strip"
+    FinishPart d, nm, 0.682, 0.706, 0.722, "", 3.2918
+End Sub
+
+' Closes the bottom. The air gap above it keeps heat off the table.
+Sub MakeBase(ByVal nm As String)
+    Dim d As Object, p As String
+    Set d = NewPartDoc(nm)
+    p = "M 0 2;L 24 2;L 24 1.4;L 24.7 1.4;L 24.7 2;L 30 2;L 30 0.4;A 30.4 0 30.4 0.4 1;L 31.1 0;A 31.5 0.4 31.1 0.4 1;"
+    p = p & "L 31.5 2;L 35.4 2;A 35.9 2.5 35.4 2.5 1;L 35.9 7;L 35.1 7;L 35.1 2.9;L 0 2.9;Z"
+    Spin d, "Disc, wall and foot", p, False
+    StartSketch d, 2
+    Box d, 0, -35.9, 18, 4
+    CutThrough d, "Slot for the pull strip"
+    FinishPart d, nm, 0.902, 0.878, 0.831, "PP Copolymer", 4.9092
+End Sub
+
+' Runs everything (SOLIDWORKS starts here)
+Sub main()
+    Set swApp = Application.SldWorks
+    outDir = Environ("USERPROFILE") & "\Documents"
+    If Dir(outDir, vbDirectory) = "" Then outDir = Environ("USERPROFILE")
+    outDir = outDir & "\Self-heating cup SolidWorks"
+    If Dir(outDir, vbDirectory) = "" Then MkDir outDir
+    report = ""
+    partFiles = ""
+    MakeLid "01 Sip lid"
+    MakeFilm "02 Peel film"
+    MakeFlap "03 Steam flap"
+    MakeInnerWall "04 Inner wall"
+    MakeSleeve "05 Paper sleeve"
+    MakeBody "06 Jacket body"
+    MakeStrip "07 Pull strip and tab"
+    MakePouch "08 Quicklime pouch 100 g"
+    MakeTub "09 Heater tub"
+    MakeBase "10 Base cap"
+    BuildAssembly "Self-heating cup"
+    MsgBox report & vbCrLf & "Saved in " & outDir, , "Self-heating cup"
+End Sub

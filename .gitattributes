@@ -1,0 +1,5 @@
+* text=auto
+*.step -text
+*.swb text eol=crlf
+cup-model.js -diff
+vendor/* -diff linguist-vendored
