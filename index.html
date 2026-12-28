@@ -1,138 +1,153 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-CA">
 <head>
 <meta charset="utf-8">
-<title>Pull self-heating cup</title>
-<meta name="description" content="A 12 oz coffee that heats itself. Pull the tab and it makes its own steam. No plug, no flame, no line-up.">
+<title>Pull self-heating coffee</title>
+<meta name="description" content="Black coffee in a cup that heats itself. Pull the tab at the base and it is hot in about three and a half minutes. No plug, no flame.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1c49ff">
-<meta property="og:title" content="Pull: the cup that heats itself">
-<meta property="og:description" content="A 12 oz coffee that heats itself. No plug, no flame, no line-up.">
-<meta property="og:image" content="preview.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 0h22v22a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z' fill='%23ff5a1f'/%3E%3Cpath d='M16 7v13m-6-6 6 6 6-6' stroke='%23fff' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Pull self-heating coffee">
+<meta property="og:description" content="Pull the tab at the base and the coffee heats itself. No plug, no flame.">
+<meta property="og:image" content="https://sohaib-z.github.io/self-heating-cup/preview.jpg">
+<meta property="og:url" content="https://sohaib-z.github.io/self-heating-cup/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 0h20v24a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6z' fill='%23d0421a'/%3E%3Cpath d='M16 7v14m-5-5 5 5 5-5' stroke='%23fff' stroke-width='3.4' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#how">Skip to how it works</a>
 
-<!-- Two fixed layers: the heat field behind everything, and the cup, which floats over the big letters and under the text -->
-<canvas id="field" aria-hidden="true"></canvas>
-<canvas id="cup" aria-hidden="true"></canvas>
-
 <header>
-  <a class="brand" href="#top" aria-label="Pull, back to the top"><span>Pull</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
+  <a class="logo" href="#top" aria-label="Pull, top of the page"><span aria-hidden="true">Pul<i>l</i></span></a>
   <nav aria-label="Sections">
-    <a href="#how">How it works</a><a href="#inside">Inside</a><a href="#parts">Parts</a><a href="#questions">Questions</a>
+    <a href="#how">How it works</a><a href="#inside">Inside</a><a href="#parts">Parts</a><a href="#details">Details</a><a href="#questions">Questions</a>
   </nav>
 </header>
 
-<main id="top">
+<main>
 
-<section id="hero" class="onfield">
-  <!-- The cup stands in for the O: a still picture first, then the 3D one -->
-  <div class="word" id="cold" aria-hidden="true"><i>C</i><i class="o">O</i><i>L</i><i>D</i></div>
-  <div class="word" id="hot" aria-hidden="true"><i>H</i><i class="o">O</i><i>T</i></div>
-  <button id="grab" type="button" aria-label="Pull the tab at the base of the cup"></button>
-  <div id="hint" aria-hidden="true">Drag it down</div>
-  <div class="hero-foot">
-    <div class="pitch">
-      <h1>The cup that heats itself</h1>
-      <p>Twelve ounces, ready to drink, hot in about 3½ minutes. No plug, no flame, no line-up.</p>
-    </div>
-    <div class="go">
-      <p class="read"><b id="temp">20°C</b><span><span id="timer">0:00</span> since the pull,<br>shown 30 times faster</span></p>
-      <div class="buttons"><button id="pull" class="big" type="button">Pull the tab</button><a class="big ghost signup" hidden>Join the list</a></div>
-    </div>
+<section class="hero">
+  <div class="shot">
+    <picture>
+      <source media="(max-width: 760px)" srcset="img/hero-tall.webp" width="1100" height="1300">
+      <img src="img/hero.webp" srcset="img/hero-1400.webp 1400w, img/hero.webp 2400w" sizes="100vw" width="2400" height="1350" alt="A white Pull coffee cup steaming on a truck tailgate in front of a misty field at sunrise" fetchpriority="high">
+    </picture>
+    <video class="steam" src="img/steam.mp4" muted loop playsinline autoplay aria-hidden="true"></video>
   </div>
-  <p class="small note">Concept design. Times and temperatures are estimates.</p>
-  <p id="say" class="sr" aria-live="polite"></p>
-</section>
-
-<section id="how" class="onfield">
-  <div class="pin">
-    <h2 class="sr">How it works</h2>
-    <ol class="moves">
-      <li class="on"><button type="button">Peel</button><p>Lift the lid, peel off the film, click the lid back on. It only fits one way round.</p></li>
-      <li><button type="button">Pull</button><p>Pull the tab at the base, all the way. Water drops out of the wall and onto the heater.</p></li>
-      <li><button type="button">Puff</button><p>The water comes back as steam and wraps around your drink. When it puffs out the back of the lid, you’re ready.</p></li>
-      <li><button type="button">Sip</button><p>Give it a swirl and drink. The heater stays sealed under the cup the whole time.</p></li>
-    </ol>
-    <div class="stage" data-pose="how"></div>
+  <div class="hero-copy">
+    <h1>Coffee that heats itself</h1>
+    <p>Pull the tab at the base and 12 ounces of black coffee is hot in about three and a half minutes. No plug and no flame.</p>
+    <a class="button" href="#how">See how it works</a>
   </div>
 </section>
 
-<section id="inside" class="night">
-  <div class="inner">
-    <div class="tell">
-      <h2>Watch the heat climb</h2>
-      <p>Water hits the quicklime, flashes to steam, gives its heat to your drink, then runs back down to go again. Drag the line across the cup to see it through a thermal camera.</p>
-      <dl class="temps">
-        <div><dt>Your drink</dt><dd id="t-drink">46°C</dd></div>
-        <div><dt>The heater</dt><dd id="t-heat">100°C</dd></div>
-        <div><dt>Where you hold it</dt><dd id="t-out">42°C</dd></div>
-      </dl>
-      <div class="clock">
-        <label for="time">Time since the pull <output id="time-out" for="time">2:30</output></label>
-        <input id="time" type="range" min="0" max="240" step="1" value="150">
-        <button id="run" class="big" type="button">Run it from cold</button>
+<section id="how" class="wrap">
+  <h2>Peel, pull, wait</h2>
+  <ol class="steps">
+    <li>
+      <div class="photo"><img src="img/peel.webp" width="1000" height="1200" loading="lazy" alt="The lid is off and the film is peeled halfway back over the coffee"></div>
+      <h3>1. Peel off the film</h3>
+      <p>Lift the lid, peel the film all the way off, then click the lid back on. It only fits one way round.</p>
+    </li>
+    <li>
+      <div class="photo"><img src="img/pull.webp" width="1000" height="1200" loading="lazy" alt="The orange tab pulled out from the base of the cup on its strip"></div>
+      <h3>2. Pull the tab</h3>
+      <p>Pull it straight out until it stops. That drops the water in the wall onto the heater in the base.</p>
+    </li>
+    <li>
+      <div class="photo"><img src="img/wait.webp" width="1000" height="1200" loading="lazy" alt="Steam rising from the slots at the back of the lid"><video class="steam" src="img/steam.mp4" muted loop playsinline autoplay aria-hidden="true"></video></div>
+      <h3>3. Wait for the steam</h3>
+      <p>A puff from the back of the lid means it’s ready. Swirl the cup before you drink, because the top gets hottest.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="inside" class="grey">
+  <div class="wrap two">
+    <div class="look">
+      <img src="img/closed.webp" width="1500" height="1700" loading="lazy" alt="The cup from the side, closed">
+      <div class="cut">
+        <img src="img/cut.webp" width="1500" height="1700" loading="lazy" alt="The same cup sliced in half: coffee in a steel wall, water around it, and a tub of white quicklime underneath">
+        <svg viewBox="0 0 1500 1700" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="tags"></div>
       </div>
-      <p class="small">Estimated from the design, starting at 20°C. Not measured yet.</p>
+      <span class="bar" aria-hidden="true"></span>
+      <input type="range" min="0" max="100" value="50" step="1" aria-label="Slide to look inside the cup">
     </div>
-    <div class="stage" data-pose="inside"><div id="scan" role="slider" tabindex="0" aria-label="Thermal view" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span></span></div></div>
-  </div>
-</section>
-
-<section id="parts" class="night">
-  <div class="inner">
-    <div class="head"><h2>Every part has a job</h2><p>This is the real CAD model. Tap a part to pull it out, tap again to put it back.</p></div>
-    <ul class="list left"></ul>
-    <div class="stage" data-pose="parts"></div>
-    <p id="job" aria-live="polite">Ten parts. Tap a name.</p>
-    <ul class="list right"></ul>
-  </div>
-</section>
-
-<section id="places" class="onfield">
-  <div class="inner">
-    <h2>For the rink at 6&nbsp;a.m. The job site in January. The night shift, the tent, the long drive with nothing open.</h2>
-    <div class="stage" data-pose="places"></div>
-  </div>
-  <dl class="specs">
-    <div><dt>12 oz</dt><dd>355 mL of drink, already in the cup</dd></div>
-    <div><dt>60°C</dt><dd>in about 3 to 4 minutes from room temperature</dd></div>
-    <div><dt>0 aluminium</dt><dd>steel, paper and plastic instead</dd></div>
-    <div><dt>76 mm base</dt><dd>sized for a car cup holder</dd></div>
-  </dl>
-</section>
-
-<section id="questions" class="white">
-  <div class="inner">
-    <div>
-      <h2>Straight answers</h2>
-      <details open><summary>What makes the heat?</summary><p>Quicklime and water. Put them together and they give off a lot of heat, with no flame and no battery. Earlier self-heating cans used the same chemistry.</p></details>
-      <details><summary>Does any of that touch my drink?</summary><p>No. Your drink sits in its own lined steel wall. The water, the steam and the quicklime stay on the other side of it.</p></details>
-      <details><summary>Can it burn me?</summary><p>Treat it like any hot coffee. Hold it by the sleeve, keep it upright, keep your face away from the steam slots at the back, and swirl it first because the top gets hottest. Never pull the tab on an empty cup, and never open the base: quicklime is caustic.</p></details>
-      <details><summary>What if I forget to peel the film?</summary><p>The film has a one-way vent that is meant to let the pressure out. Peel it first anyway.</p></details>
-      <details><summary>Can I microwave it?</summary><p>No. There is steel inside, and you won’t need to.</p></details>
-      <details><summary>Can I buy one?</summary><p>Not yet. This is a concept design. It still has to be built, tested and approved before anyone can sell it.</p></details>
+    <div class="text">
+      <h2>What’s inside</h2>
+      <p>The coffee sits in a lined steel wall. Around that wall is a jacket holding 55 mL of water, and under it is a sealed steel tub with 100 g of quicklime.</p>
+      <p>Pulling the tab opens eight ports between the two. The water drops onto the quicklime, comes back up as steam and heats the coffee through the steel. Nothing from the heater touches the drink.</p>
+      <table>
+        <caption>Coffee temperature after you pull the tab</caption>
+        <tbody>
+          <tr><th scope="row">1 minute</th><td>20°C</td></tr>
+          <tr><th scope="row">2 minutes</th><td>30°C</td></tr>
+          <tr><th scope="row">3 minutes</th><td>56°C</td></tr>
+          <tr><th scope="row">3½ minutes</th><td>63°C</td></tr>
+          <tr><th scope="row">4 minutes</th><td>68°C</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">Estimated from the design, starting at a room temperature of 20°C. Not measured on a real cup yet.</p>
     </div>
-    <div class="stage" data-pose="questions"></div>
   </div>
 </section>
 
-<section id="end" class="onfield">
-  <h2>Cold coffee had a good run.</h2>
-  <div class="stage" data-pose="end"></div>
-  <div class="buttons"><button id="again" class="big" type="button">Pull another one</button><a class="big ghost signup" hidden>Join the list</a></div>
-  <footer><p>Pull is a concept design. It has not been built, lab-tested or put on sale yet.</p></footer>
+<section id="parts" class="wrap">
+  <h2>Ten parts, one job each</h2>
+  <p class="lead">Tap a part to single it out.</p>
+  <div class="apart">
+    <div class="stage"></div>
+    <ul class="list"></ul>
+  </div>
+</section>
+
+<section class="places" aria-label="Where it goes">
+  <figure><img src="img/car.webp" width="1620" height="1080" loading="lazy" alt="The cup sitting in a car cup holder"><figcaption><b>In the truck.</b> The base is 76 mm across, so it sits in a normal cup holder.</figcaption></figure>
+  <figure><img src="img/bench.webp" width="1620" height="1080" loading="lazy" alt="The cup on a workbench beside a pencil, a steel rule and some screws"><figcaption><b>On the job.</b> No kettle, microwave or outlet needed.</figcaption></figure>
+</section>
+
+<section id="details" class="wrap two flip">
+  <div class="text">
+    <h2>Details</h2>
+    <table class="specs">
+      <tbody>
+        <tr><th scope="row">Drink</th><td>Black coffee, 355 mL (12 fl oz), sealed in the cup</td></tr>
+        <tr><th scope="row">Ready in</th><td>About 3 to 4 minutes from room temperature</td></tr>
+        <tr><th scope="row">Drinking temperature</th><td>About 60°C</td></tr>
+        <tr><th scope="row">Size</th><td>181 mm tall, 95 mm across the lid, 76 mm across the base</td></tr>
+        <tr><th scope="row">Heater</th><td>100 g of quicklime and 55 mL of water</td></tr>
+        <tr><th scope="row">Made from</th><td>Paperboard, polypropylene and lined steel. No aluminum.</td></tr>
+        <tr><th scope="row">Use</th><td>Once</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <img class="pair" src="img/pair.webp" width="1500" height="1200" loading="lazy" alt="Two cups side by side, one turned to show the instructions printed on the sleeve">
+</section>
+
+<section id="questions" class="wrap faq">
+  <h2>Questions</h2>
+  <div>
+    <details open><summary>What makes the heat?</summary><p>Quicklime and water. They give off a lot of heat when they meet, with no flame and no battery. Self-heating cans have used the same reaction for years.</p></details>
+    <details><summary>Does any of that touch my drink?</summary><p>No. The coffee is in its own lined steel wall. The water, steam and quicklime stay on the other side of it.</p></details>
+    <details><summary>Can it burn me?</summary><p>Treat it like any hot coffee. Hold it by the sleeve, keep it upright and keep your face away from the steam slots at the back of the lid. Never pull the tab on an empty cup, and never open the base, because quicklime is caustic.</p></details>
+    <details><summary>What if I forget to peel the film?</summary><p>The film has a one-way vent that is meant to let the pressure out. Peel it first anyway.</p></details>
+    <details><summary>Can I microwave it?</summary><p>No, there is steel inside.</p></details>
+    <details><summary>Can I buy one?</summary><p>Not yet. The design still has to be built, tested and approved before it can be sold.</p></details>
+  </div>
 </section>
 
 </main>
 
-<!-- Plain scripts, in order: the 3D library, the cup's shape, the cup, the page -->
-<script src="vendor/three.min.js"></script>
-<script src="cup-model.js"></script>
-<script src="cup.js"></script>
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Pull, top of the page"><span aria-hidden="true">Pul<i>l</i></span></a>
+    <p>Pull is a concept in development. It has not been built, lab tested or put on sale, and the pictures are computer renderings of the CAD model.</p>
+    <a href="https://github.com/Sohaib-Z/self-heating-cup">CAD files on GitHub</a>
+  </div>
+</footer>
+
 <script src="page.js"></script>
 </body>
 </html>

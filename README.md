@@ -2,15 +2,11 @@
 
 A disposable 12 oz cup that heats its own drink. You pull a tab at the base, water drops out of the wall onto quicklime, and the steam heats the drink. No plug, no flame, and no aluminium.
 
-This repository holds the launch page and the CAD files.
+## [Open the website](https://sohaib-z.github.io/self-heating-cup/)
 
-![The page after the tab is pulled](preview.png)
+**https://sohaib-z.github.io/self-heating-cup/** opens in any browser, on a phone or a computer. There is nothing to download.
 
-## See the page
-
-Download the folder and open `index.html` in any modern browser. There is nothing to install or build.
-
-To put it online with GitHub Pages: **Settings > Pages > Deploy from a branch > main > / (root)**. 
+[![The launch page](preview.jpg)](https://sohaib-z.github.io/self-heating-cup/)
 
 ## How the cup works
 
@@ -27,14 +23,12 @@ To put it online with GitHub Pages: **Settings > Pages > Deploy from a branch > 
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The words and structure of the page |
+| `index.html` | The words and structure of the website |
 | `style.css` | Colours, type and layout |
-| `page.js` | The pull, the heat effect, scrolling and controls |
-| `cup.js` | Draws the 3D cup |
-| `cup-model.js` | The cup's shape, made from the CAD file |
+| `page.js` | The look-inside slider, the parts and the steam |
+| `img/` | The pictures, rendered from the CAD file |
 | `design/self-heating-cup-assembly.step` | The full CAD assembly, opens in SolidWorks and most CAD programs |
 | `design/self-heating-cup-solidworks-builder.swb` | A SolidWorks macro that builds editable parts (not yet run in SolidWorks itself) |
-| `tools/export_model.py` | Remakes `cup-model.js` after the CAD file changes |
 
 ## Status and safety
 
@@ -50,4 +44,4 @@ These need testing first:
 
 ## Credits
 
-[three.js](https://threejs.org) (MIT), and the typefaces [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License). Their licences are next to the files.
+Typeface: [Libre Franklin](https://github.com/googlefonts/Libre-Franklin) (SIL Open Font License, included in `fonts/`). Lighting and backgrounds in the pictures: [Poly Haven](https://polyhaven.com) (CC0).
