@@ -4,7 +4,7 @@ A disposable 12 oz cup that heats its own drink. You pull a tab at the base, wat
 
 ## [Open the website](https://sohaib-z.github.io/self-heating-cup/)
 
-**https://sohaib-z.github.io/self-heating-cup/** opens in any browser, on a phone or a computer. There is nothing to download.
+**https://sohaib-z.github.io/self-heating-cup/** 
 
 [![The launch page](preview.jpg)](https://sohaib-z.github.io/self-heating-cup/)
 
